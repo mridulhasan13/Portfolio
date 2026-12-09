@@ -14,30 +14,62 @@ const LEVEL_COLORS: { [key: number]: string } = {
   4: '#39d353'  // Max
 };
 
-const ALL_MONTHS = [
-  { name: 'Nov', col: 0 },
-  { name: 'Dec', col: 4 },
-  { name: 'Jan', col: 9 },
-  { name: 'Feb', col: 13 },
-  { name: 'Mar', col: 17 },
-  { name: 'Apr', col: 22 },
-  { name: 'May', col: 26 },
-  { name: 'Jun', col: 30 },
-  { name: 'Jul', col: 35 },
-  { name: 'Aug', col: 39 },
-  { name: 'Sep', col: 44 },
-  { name: 'Oct', col: 48 },
-  { name: 'Nov', col: 49 }
-];
+interface Cell {
+  date: Date | null;
+  count: number;
+  level: number;
+}
 
-const SIX_MONTHS = [
-  { name: 'Jun', col: 0 },
-  { name: 'Jul', col: 5 },
-  { name: 'Aug', col: 9 },
-  { name: 'Sep', col: 14 },
-  { name: 'Oct', col: 18 },
-  { name: 'Nov', col: 22 }
-];
+const estimateCount = (level: number) => (level > 0 ? (level === 4 ? 14 : level * 3) : 0);
+
+// Offline fallback: bundled contributions.json (refreshed daily by the GitHub Action)
+const buildFallbackWeeks = (): Cell[][] => {
+  const raw = fallbackData.weeks as number[][];
+  const today = new Date();
+  return raw.map((week, w) =>
+    week.map((level, d) => {
+      const date = new Date(today);
+      date.setDate(today.getDate() - ((raw.length - 1 - w) * 7 + (6 - d)));
+      return { date, level, count: estimateCount(level) };
+    })
+  );
+};
+
+// Live data: public GitHub contributions (includes private ones if enabled on the profile)
+const buildLiveWeeks = (days: { date: string; count: number; level: number }[]): Cell[][] => {
+  const weeks: Cell[][] = [];
+  let current: Cell[] = [];
+  days.forEach((day, i) => {
+    const date = new Date(day.date + 'T00:00:00');
+    if (i === 0) for (let k = 0; k < date.getDay(); k++) current.push({ date: null, count: 0, level: 0 });
+    current.push({ date, count: day.count, level: Math.min(4, Math.max(0, day.level)) });
+    if (current.length === 7) {
+      weeks.push(current);
+      current = [];
+    }
+  });
+  if (current.length) weeks.push(current);
+  return weeks;
+};
+
+const getMonthLabels = (weeks: Cell[][]) => {
+  const labels: { name: string; col: number }[] = [];
+  let lastMonth = -1;
+  let lastCol = -10;
+  weeks.forEach((week, col) => {
+    const first = week.find((c) => c.date)?.date;
+    if (!first) return;
+    const m = first.getMonth();
+    if (m !== lastMonth) {
+      if (col - lastCol >= 3 && col <= weeks.length - 3 || labels.length === 0) {
+        labels.push({ name: first.toLocaleDateString('en-US', { month: 'short' }), col });
+        lastCol = col;
+      }
+      lastMonth = m;
+    }
+  });
+  return labels;
+};
 
 export const GithubCalendar: React.FC<GithubCalendarProps> = ({
   username = 'mridulhasan13',
@@ -46,6 +78,7 @@ export const GithubCalendar: React.FC<GithubCalendarProps> = ({
   const [range, setRange] = useState<'6m' | '1y'>('6m');
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const [liveWeeks, setLiveWeeks] = useState<Cell[][] | null>(null);
   const [hoveredCell, setHoveredCell] = useState<{ count: number; date: string; x: number; y: number } | null>(null);
 
   useEffect(() => {
@@ -54,6 +87,23 @@ export const GithubCalendar: React.FC<GithubCalendarProps> = ({
       setRange('1y');
     }
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`https://github-contributions-api.jogruber.de/v4/${username}?y=last`)
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((data) => {
+        if (!cancelled && Array.isArray(data.contributions) && data.contributions.length) {
+          setLiveWeeks(buildLiveWeeks(data.contributions));
+        }
+      })
+      .catch(() => {
+        /* keep bundled fallback data */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [username]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -69,20 +119,14 @@ export const GithubCalendar: React.FC<GithubCalendarProps> = ({
     };
   }, [dropdownOpen]);
 
-  const rawWeeks = fallbackData.weeks; // 53 weeks x 7 days
-  const activeWeeks = range === '6m' ? rawWeeks.slice(rawWeeks.length - 26) : rawWeeks;
+  const rawWeeks = liveWeeks ?? buildFallbackWeeks();
+  const activeWeeks = range === '6m' ? rawWeeks.slice(-26) : rawWeeks;
   const numWeeks = activeWeeks.length;
 
-  // Calculate slice count
-  let sliceCount = 0;
-  activeWeeks.forEach((week) => {
-    week.forEach((lvl) => {
-      if (lvl > 0) sliceCount += lvl === 4 ? 14 : lvl * 3;
-    });
-  });
-
-  const totalDisplay = range === '6m' ? Math.min(sliceCount, 412) : (fallbackData.totalContributions || 495);
-
+  const totalDisplay = activeWeeks.reduce(
+    (sum, week) => sum + week.reduce((s2, c) => s2 + c.count, 0),
+    0
+  );
   // Exact GitHub coordinate metrics
   const cellSize = 10;
   const cellGap = 3;
@@ -93,15 +137,10 @@ export const GithubCalendar: React.FC<GithubCalendarProps> = ({
   const totalSvgWidth = leftPadding + numWeeks * colPitch + rightPadding;
   const totalSvgHeight = topPadding + 7 * colPitch;
 
-  const currentMonths = range === '6m' ? SIX_MONTHS : ALL_MONTHS;
+  const currentMonths = getMonthLabels(activeWeeks);
 
-  const getCellDate = (wIdx: number, dIdx: number) => {
-    const today = new Date();
-    const daysAgo = (numWeeks - 1 - wIdx) * 7 + (6 - dIdx);
-    const d = new Date(today);
-    d.setDate(today.getDate() - daysAgo);
-    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-  };
+  const formatDate = (d: Date) =>
+    d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
   return (
     <div className={`w-full font-[-apple-system,BlinkMacSystemFont,"Segoe_UI","Noto_Sans",Helvetica,Arial,sans-serif] ${className}`}>
@@ -120,7 +159,7 @@ export const GithubCalendar: React.FC<GithubCalendarProps> = ({
               onClick={() => setDropdownOpen((prev) => !prev)}
               className="inline-flex items-center gap-1.5 text-xs text-[#7d8590] hover:text-[#58a6ff] transition-colors bg-transparent border-0 p-0 font-normal focus:outline-none cursor-pointer select-none whitespace-nowrap"
             >
-              <span>{range === '6m' ? 'Last 6 months' : '2026 (Full year)'}</span>
+              <span>{range === '6m' ? 'Last 6 months' : 'Last year'}</span>
               <svg
                 className={`w-3 h-3 transition-transform duration-150 ${dropdownOpen ? 'rotate-180' : ''}`}
                 viewBox="0 0 12 12"
@@ -166,7 +205,7 @@ export const GithubCalendar: React.FC<GithubCalendarProps> = ({
                     range === '1y' ? 'text-[#e6edf3] font-medium' : 'text-[#7d8590]'
                   }`}
                 >
-                  <span>2026 (Full year)</span>
+                  <span>Last year</span>
                   {range === '1y' && (
                     <svg className="w-3.5 h-3.5 text-[#3fb950]" viewBox="0 0 16 16" fill="currentColor">
                       <path d="M13.78 4.22a.75.75 0 010 1.06l-7.25 7.25a.75.75 0 01-1.06 0L2.22 9.28a.75.75 0 011.06-1.06L6 10.94l6.72-6.72a.75.75 0 011.06 0z" />
@@ -249,11 +288,13 @@ export const GithubCalendar: React.FC<GithubCalendarProps> = ({
             {/* Calendar Cells Matrix */}
             {activeWeeks.map((week, wIdx) => {
               const colX = leftPadding + wIdx * colPitch;
-              return week.map((level, dIdx) => {
+              return week.map((cell, dIdx) => {
+                if (!cell.date) return null;
+                const level = cell.level;
                 const rowY = topPadding + dIdx * colPitch;
                 const color = LEVEL_COLORS[level] || LEVEL_COLORS[0];
-                const count = level > 0 ? (level === 4 ? 14 : level * 3) : 0;
-                const dateStr = getCellDate(wIdx, dIdx);
+                const count = cell.count;
+                const dateStr = formatDate(cell.date);
 
                 return (
                   <rect

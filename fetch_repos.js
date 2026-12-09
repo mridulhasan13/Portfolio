@@ -257,7 +257,8 @@ async function main() {
         fs.writeFileSync('contributions.json', JSON.stringify(contribData, null, 2));
         console.log(`Successfully updated contributions.json (${contribData.totalContributions} total contributions)`);
       } catch (cErr) {
-        console.warn('Could not update contribution calendar via GraphQL:', cErr.message);
+        console.error('Could not update contribution calendar via GraphQL:', cErr.message);
+        process.exitCode = 1;
       }
     }
   } catch (err) {
