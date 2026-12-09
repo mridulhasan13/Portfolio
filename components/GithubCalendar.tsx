@@ -52,21 +52,21 @@ const buildLiveWeeks = (days: { date: string; count: number; level: number }[]):
   return weeks;
 };
 
+// Label each month on the column containing its 1st day (plus the starting month at column 0)
 const getMonthLabels = (weeks: Cell[][]) => {
+  const fmt = (d: Date) => d.toLocaleDateString('en-US', { month: 'short' });
   const labels: { name: string; col: number }[] = [];
-  let lastMonth = -1;
-  let lastCol = -10;
+  const firstDate = weeks[0]?.find((c) => c.date)?.date;
+  if (firstDate) labels.push({ name: fmt(firstDate), col: 0 });
   weeks.forEach((week, col) => {
-    const first = week.find((c) => c.date)?.date;
-    if (!first) return;
-    const m = first.getMonth();
-    if (m !== lastMonth) {
-      if (col - lastCol >= 3 || labels.length === 0) {
-        labels.push({ name: first.toLocaleDateString('en-US', { month: 'short' }), col });
-        lastCol = col;
-      }
-      lastMonth = m;
+    const first = week.find((c) => c.date && c.date.getDate() === 1)?.date;
+    if (!first || col === 0) return;
+    if (labels.length && col - labels[labels.length - 1].col < 3) {
+      // Too close to the previous label (only possible for the partial first month): drop the earlier one
+      if (labels.length === 1) labels.pop();
+      else return;
     }
+    labels.push({ name: fmt(first), col });
   });
   return labels;
 };
