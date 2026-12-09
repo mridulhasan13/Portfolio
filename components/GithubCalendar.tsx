@@ -61,7 +61,7 @@ const getMonthLabels = (weeks: Cell[][]) => {
     if (!first) return;
     const m = first.getMonth();
     if (m !== lastMonth) {
-      if (col - lastCol >= 3 && col <= weeks.length - 3 || labels.length === 0) {
+      if (col - lastCol >= 3 || labels.length === 0) {
         labels.push({ name: first.toLocaleDateString('en-US', { month: 'short' }), col });
         lastCol = col;
       }
