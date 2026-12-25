@@ -106,16 +106,16 @@
     "name": "butexdc.2",
     "description": "Official website for the BUTEX Debating Club (Est. 1993) built with Vanilla JS, featuring interactive event showcases, debate archives, and member directories.",
     "languages": [
-      "TypeScript 37.7%",
-      "JavaScript 33.5%",
-      "HTML 16.2%",
-      "CSS 12.6%",
+      "JavaScript 39.9%",
+      "TypeScript 36.7%",
+      "HTML 14.0%",
+      "CSS 9.4%",
       "Dockerfile 0.0%"
     ],
     "url": "https://github.com/mridulhasan13/butexdc.2",
     "demoUrl": "https://butexdc.netlify.app",
     "playStoreUrl": "",
-    "updatedAt": "2026-12-20T18:11:30Z",
+    "updatedAt": "2026-12-24T08:40:44Z",
     "isPrivate": true
   },
   {
@@ -153,16 +153,16 @@
     "name": "bds",
     "description": "",
     "languages": [
-      "TypeScript 37.7%",
-      "JavaScript 33.5%",
-      "HTML 16.2%",
-      "CSS 12.6%",
+      "JavaScript 39.9%",
+      "TypeScript 36.7%",
+      "HTML 14.0%",
+      "CSS 9.4%",
       "Dockerfile 0.0%"
     ],
     "url": "https://github.com/mridulhasan13/bds",
     "demoUrl": "",
     "playStoreUrl": "",
-    "updatedAt": "2026-11-25T13:33:45Z",
+    "updatedAt": "2026-12-24T08:40:39Z",
     "isPrivate": true
   },
   {
