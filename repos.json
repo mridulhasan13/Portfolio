@@ -106,8 +106,8 @@
     "name": "butexdc.2",
     "description": "Official website for the BUTEX Debating Club (Est. 1993) built with Vanilla JS, featuring interactive event showcases, debate archives, and member directories.",
     "languages": [
-      "JavaScript 42.8%",
-      "TypeScript 37.7%",
+      "JavaScript 42.6%",
+      "TypeScript 37.9%",
       "CSS 11.2%",
       "HTML 8.3%",
       "Dockerfile 0.0%"
@@ -153,8 +153,8 @@
     "name": "bds",
     "description": "",
     "languages": [
-      "JavaScript 42.8%",
-      "TypeScript 37.7%",
+      "JavaScript 42.6%",
+      "TypeScript 37.9%",
       "CSS 11.2%",
       "HTML 8.3%",
       "Dockerfile 0.0%"
